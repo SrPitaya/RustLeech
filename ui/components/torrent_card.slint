@@ -1,0 +1,187 @@
+import { Theme } from "../theme.slint";
+import { TorrentItemData } from "../types.slint";
+import { IconButton, PillButton } from "widgets.slint";
+
+export component EmptyTorrentsState inherits Rectangle {
+    height: 196px;
+    background: Theme.bg-card;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 8px;
+
+        Image {
+            width: 140px;
+            height: 115px;
+            x: (parent.width - self.width) / 2;
+            source: @image-url("../icons/logo-full-dark.svg");
+        }
+
+        Text {
+            text: "No downloads in this view";
+            font-size: 13px;
+            font-weight: 600;
+            color: #E4E4E7;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: "Drop a .torrent file onto the window, click Browse file, or paste a magnet link above.";
+            font-size: 12px;
+            color: Theme.text-dim;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component TorrentCard inherits Rectangle {
+    in property <TorrentItemData> item;
+    in property <bool> selected: false;
+    in property <float> pulse_phase: 0.0;
+
+    callback card_clicked();
+    callback open_files(string);
+    callback retry(string);
+    callback open_folder(string);
+    callback toggle_pause(string);
+    callback request_delete(string, string);
+
+    property <color> accent: item.error_text != "" ? Theme.danger
+        : (item.is_paused ? Theme.warning : (item.is_done ? Theme.success : Theme.accent));
+
+    background: root.selected ? Theme.bg-card-selected : (card-touch.has-hover ? Theme.bg-card-hover : Theme.bg-card);
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: item.error_text != "" ? Theme.danger : (root.selected ? Theme.accent : (card-touch.has-hover ? Theme.border-hover : Theme.border));
+    animate background { duration: 100ms; }
+    animate border-color { duration: 100ms; }
+
+    card-touch := TouchArea {
+        clicked => { root.card_clicked(); }
+    }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+
+        HorizontalLayout {
+            spacing: 10px;
+
+            Rectangle {
+                width: 9px;
+                height: 9px;
+                border-radius: 5px;
+                y: (parent.height - self.height) / 2;
+                background: item.is_done && item.error_text == "" && !item.is_paused ? Theme.success-dot : root.accent;
+                opacity: (item.is_paused || item.is_done || item.error_text != "") ? 1.0 : (0.5 + 0.5 * root.pulse_phase);
+            }
+
+            Text {
+                text: item.name;
+                font-size: 14px;
+                font-weight: 600;
+                color: Theme.text-primary;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: item.state_label;
+                font-size: 12px;
+                font-weight: 600;
+                color: item.error_text != "" ? Theme.danger : (item.is_paused ? Theme.warning : (item.is_done ? Theme.success : Theme.accent-text));
+                vertical-alignment: center;
+            }
+
+            Rectangle { horizontal-stretch: 1; }
+
+            if (item.file_count > 1) : PillButton {
+                label: "Files (" + item.file_count + ")";
+                height: 30px;
+                clicked => { root.open_files(item.id); }
+            }
+
+            if (item.error_text != "") : PillButton {
+                label: "Retry";
+                height: 30px;
+                clicked => { root.retry(item.id); }
+            }
+
+            if (item.is_done && item.error_text == "") : IconButton {
+                icon: @image-url("../icons/folder.svg");
+                clicked => { root.open_folder(item.id); }
+            }
+
+            if (!item.is_done && item.error_text == "") : IconButton {
+                icon: item.is_paused ? @image-url("../icons/play.svg") : @image-url("../icons/pause.svg");
+                accent_green: item.is_paused;
+                clicked => { root.toggle_pause(item.id); }
+            }
+
+            IconButton {
+                icon: @image-url("../icons/trash-2.svg");
+                danger: true;
+                clicked => { root.request_delete(item.id, item.name); }
+            }
+        }
+
+        if (item.error_text != "") : Text {
+            text: item.error_text;
+            font-size: 12px;
+            color: Theme.danger;
+            wrap: word-wrap;
+        }
+
+        if (!item.is_done) : HorizontalLayout {
+            spacing: 12px;
+
+            Rectangle {
+                height: 6px;
+                border-radius: 3px;
+                background: Theme.border-subtle;
+                horizontal-stretch: 1;
+                y: (parent.height - self.height) / 2;
+
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    height: parent.height;
+                    width: parent.width * item.progress;
+                    border-radius: 3px;
+                    background: root.accent;
+                    animate width { duration: 150ms; }
+                }
+            }
+
+            Text {
+                text: item.progress_text;
+                font-size: 12px;
+                font-weight: 700;
+                color: Theme.text-primary;
+                vertical-alignment: center;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 10px;
+            Text { text: item.size_text; font-size: 12px; color: Theme.text-muted; }
+            Rectangle { horizontal-stretch: 1; }
+            if (!item.is_done) : HorizontalLayout {
+                spacing: 10px;
+                Text { text: "DL " + item.dl_text; font-size: 12px; color: Theme.accent-text; }
+                Text { text: "|"; font-size: 12px; color: Theme.divider; }
+                Text { text: "UL " + item.ul_text; font-size: 12px; color: Theme.text-muted; }
+            }
+            if (!item.is_done) : Rectangle { horizontal-stretch: 1; }
+            if (!item.is_done) : HorizontalLayout {
+                spacing: 10px;
+                Text { text: item.peers_text; font-size: 12px; color: Theme.text-muted; }
+                Text { text: "|"; font-size: 12px; color: Theme.divider; }
+                Text { text: "ETA " + item.eta_text; font-size: 12px; color: Theme.text-muted; }
+            }
+        }
+    }
+}

@@ -1,0 +1,27 @@
+import { Theme } from "../theme.slint";
+
+export component ResizeGuard inherits Rectangle {
+    x: 0px;
+    y: 0px;
+    width: 100%;
+    height: 100%;
+    background: Theme.bg-window;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 8px;
+        Text {
+            text: "Window too small";
+            font-size: 16px;
+            font-weight: 700;
+            color: Theme.warning;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: "Resize the window to at least 560 x 420 px to use RustLeech.";
+            font-size: 13px;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+        }
+    }
+}

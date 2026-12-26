@@ -1,0 +1,63 @@
+import { Theme } from "../theme.slint";
+
+export component ToastBanner inherits Rectangle {
+    in property <string> text;
+    in property <string> kind: "info";
+    callback closed();
+
+    property <color> accent: root.kind == "error" ? Theme.danger : (root.kind == "success" ? Theme.success : Theme.accent);
+
+    height: 44px;
+    background: Theme.bg-toast;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: root.accent;
+    drop-shadow-blur: 16px;
+    drop-shadow-color: #00000080;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 10px;
+
+        Rectangle {
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            y: (parent.height - self.height) / 2;
+            background: root.accent;
+        }
+
+        Text {
+            text: root.text;
+            font-size: 12px;
+            font-weight: 500;
+            color: Theme.text-primary;
+            overflow: elide;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+        }
+
+        Rectangle {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            y: (parent.height - self.height) / 2;
+            background: close-touch.has-hover ? Theme.border : transparent;
+
+            Image {
+                width: 12px;
+                height: 12px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                source: @image-url("../icons/x.svg");
+                colorize: Theme.text-muted;
+            }
+
+            close-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.closed(); }
+            }
+        }
+    }
+}

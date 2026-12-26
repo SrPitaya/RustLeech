@@ -1,0 +1,271 @@
+import { Palette, ScrollView, VerticalBox } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { TorrentItemData, TorrentFileData, PendingFileData } from "types.slint";
+import { FilterTabBar } from "components/widgets.slint";
+import { TelemetryCard } from "components/telemetry_card.slint";
+import { DropzoneCard } from "components/dropzone_card.slint";
+import { EmptyTorrentsState, TorrentCard } from "components/torrent_card.slint";
+import { ToastBanner } from "components/toast.slint";
+import { FilesModal } from "components/files_modal.slint";
+import { AddTorrentModal } from "components/add_modal.slint";
+import { DeleteConfirmModal } from "components/delete_modal.slint";
+import { ResizeGuard } from "components/resize_guard.slint";
+
+export { TorrentItemData, TorrentFileData, PendingFileData }
+
+export component MainWindow inherits Window {
+    title: "RustLeech";
+    icon: @image-url("icons/logo-mark.svg");
+    preferred-width: 920px;
+    preferred-height: 780px;
+    min-width: 420px;
+    min-height: 320px;
+    background: Theme.bg-window;
+    default-font-size: 14px;
+
+    in-out property <string> source-input: "";
+    in property <string> total-dl-text: "0.0 B/s";
+    in property <string> total-ul-text: "0.0 B/s";
+    in property <string> dl-sparkline-path: "M 0 36 L 300 36";
+    in property <int> total-peers: 0;
+    in property <int> count-all: 0;
+    in property <int> count-downloading: 0;
+    in property <int> count-completed: 0;
+    in property <int> count-paused: 0;
+    in-out property <int> active-filter: 0;
+    in property <[TorrentItemData]> torrents: [];
+    in-out property <int> selected-index: -1;
+    in property <float> pulse-phase: 0.0;
+    in property <bool> is-drag-hover: false;
+
+    in-out property <int> download-limit-mbps: 0;
+    in-out property <bool> auto-pause-on-complete: false;
+    in-out property <string> save-folder-label: "Downloads";
+
+    in-out property <bool> toast-visible: false;
+    in-out property <string> toast-text: "";
+    in-out property <string> toast-kind: "info";
+
+    in-out property <bool> confirm-delete-open: false;
+    in-out property <string> confirm-delete-id: "";
+    in-out property <string> confirm-delete-name: "";
+
+    in-out property <bool> files-modal-open: false;
+    in-out property <string> files-modal-id: "";
+    in-out property <string> files-modal-title: "";
+    in property <[TorrentFileData]> torrent-files: [];
+
+    in-out property <bool> add-modal-open: false;
+    in-out property <string> add-modal-title: "";
+    in-out property <string> add-modal-summary: "";
+    in-out property <int> add-modal-selected-count: 0;
+    in-out property <int> add-modal-total-count: 0;
+    in property <[PendingFileData]> pending-files: [];
+
+    property <bool> too-small: root.width < 560px || root.height < 420px;
+    property <bool> has-selection: root.selected-index >= 0 && root.selected-index < root.torrents.length;
+
+    callback submit-source(string);
+    callback source-changed(string);
+    callback pick-torrent-file();
+    callback pick-save-folder();
+    callback rate-limit-changed(int);
+    callback auto-pause-toggled(bool);
+    callback filter-changed(int);
+    callback toggle-pause-id(string);
+    callback retry-id(string);
+    callback confirm-remove-id(string, bool);
+    callback open-files-modal(string);
+    callback open-torrent-folder(string);
+    callback toggle-pending-file(int);
+    callback select-all-pending(bool);
+    callback confirm-pending-download();
+    callback cancel-pending-download();
+
+    init => { Palette.color-scheme = ColorScheme.dark; }
+
+    key-handler := FocusScope {
+        width: 100%;
+        height: 100%;
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.add-modal-open) {
+                    root.add-modal-open = false;
+                    root.cancel-pending-download();
+                } else if (root.files-modal-open) {
+                    root.files-modal-open = false;
+                } else if (root.confirm-delete-open) {
+                    root.confirm-delete-open = false;
+                } else if (root.toast-visible) {
+                    root.toast-visible = false;
+                } else {
+                    key-handler.focus();
+                }
+                return accept;
+            }
+            if (root.add-modal-open) {
+                if (event.text == Key.Return && root.add-modal-selected-count > 0) {
+                    root.add-modal-open = false;
+                    root.confirm-pending-download();
+                    key-handler.focus();
+                    return accept;
+                }
+                return reject;
+            }
+            if (root.confirm-delete-open || root.files-modal-open) { return reject; }
+            if (!dropzone.input_has_focus()) {
+                if (event.text == "a" || event.text == "A") { dropzone.focus_input(); return accept; }
+                if ((event.text == "p" || event.text == "P") && root.has-selection) {
+                    root.toggle-pause-id(root.torrents[root.selected-index].id);
+                    return accept;
+                }
+                if ((event.text == "x" || event.text == "X") && root.has-selection) {
+                    root.confirm-delete-id = root.torrents[root.selected-index].id;
+                    root.confirm-delete-name = root.torrents[root.selected-index].name;
+                    root.confirm-delete-open = true;
+                    return accept;
+                }
+                if (event.text == Key.UpArrow && root.torrents.length > 0) {
+                    root.selected-index = root.selected-index <= 0 ? root.torrents.length - 1 : root.selected-index - 1;
+                    return accept;
+                }
+                if (event.text == Key.DownArrow && root.torrents.length > 0) {
+                    root.selected-index = (root.selected-index < 0 || root.selected-index >= root.torrents.length - 1) ? 0 : root.selected-index + 1;
+                    return accept;
+                }
+            }
+            reject
+        }
+
+        ScrollView {
+            visible: !root.too-small;
+            width: 100%;
+            height: 100%;
+
+            VerticalBox {
+                padding: 20px;
+                spacing: 16px;
+                alignment: start;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    Image {
+                        width: 28px;
+                        height: 28px;
+                        y: (parent.height - self.height) / 2;
+                        source: @image-url("icons/logo-mark.svg");
+                    }
+                    HorizontalLayout {
+                        spacing: 0px;
+                        alignment: start;
+                        Text {
+                            text: "Rust";
+                            font-size: 20px;
+                            font-weight: 800;
+                            color: Theme.accent;
+                            horizontal-stretch: 0;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: "Leech";
+                            font-size: 20px;
+                            font-weight: 800;
+                            color: Theme.text-primary;
+                            horizontal-stretch: 0;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                TelemetryCard {
+                    total_dl_text: root.total-dl-text;
+                    total_ul_text: root.total-ul-text;
+                    dl_sparkline_path: root.dl-sparkline-path;
+                    total_peers: root.total-peers;
+                    active_count: root.count-downloading;
+                    download_limit_mbps <=> root.download-limit-mbps;
+                    auto_pause_on_complete <=> root.auto-pause-on-complete;
+                    rate_limit_changed(v) => { root.rate-limit-changed(v); }
+                    auto_pause_toggled(v) => { root.auto-pause-toggled(v); }
+                }
+
+                dropzone := DropzoneCard {
+                    source_input <=> root.source-input;
+                    is_drag_hover: root.is-drag-hover;
+                    submit_source(s) => { root.submit-source(s); }
+                    source_changed(s) => { root.source-changed(s); }
+                    pick_torrent_file => { root.pick-torrent-file(); }
+                }
+
+                FilterTabBar {
+                    active_tab <=> root.active-filter;
+                    count_all: root.count-all;
+                    count_downloading: root.count-downloading;
+                    count_completed: root.count-completed;
+                    count_paused: root.count-paused;
+                    tab_changed(tab) => { root.selected-index = -1; root.filter-changed(tab); }
+                }
+
+                if (root.torrents.length == 0) : EmptyTorrentsState { }
+
+                for item[idx] in root.torrents : TorrentCard {
+                    item: item;
+                    selected: idx == root.selected-index;
+                    pulse_phase: root.pulse-phase;
+                    card_clicked => { root.selected-index = idx; key-handler.focus(); }
+                    open_files(id) => { root.open-files-modal(id); }
+                    retry(id) => { root.retry-id(id); }
+                    open_folder(id) => { root.open-torrent-folder(id); }
+                    toggle_pause(id) => { root.toggle-pause-id(id); }
+                    request_delete(id, name) => {
+                        root.confirm-delete-id = id;
+                        root.confirm-delete-name = name;
+                        root.confirm-delete-open = true;
+                    }
+                }
+            }
+        }
+
+        if (root.toast-visible && !root.too-small) : ToastBanner {
+            x: parent.width - self.width - 20px;
+            y: parent.height - self.height - 20px;
+            width: Math.min(440px, root.width - 40px);
+            text: root.toast-text;
+            kind: root.toast-kind;
+            closed => { root.toast-visible = false; }
+        }
+
+        if (root.files-modal-open) : FilesModal {
+            modal_title: root.files-modal-title;
+            files: root.torrent-files;
+            closed => { root.files-modal-open = false; }
+        }
+
+        if (root.add-modal-open) : AddTorrentModal {
+            modal_title: root.add-modal-title;
+            summary: root.add-modal-summary;
+            save_folder_label: root.save-folder-label;
+            selected_count: root.add-modal-selected-count;
+            total_count: root.add-modal-total-count;
+            pending_files: root.pending-files;
+            pick_save_folder => { root.pick-save-folder(); }
+            toggle_file(idx) => { root.toggle-pending-file(idx); }
+            select_all(all) => { root.select-all-pending(all); }
+            confirmed => { root.add-modal-open = false; root.confirm-pending-download(); }
+            cancelled => { root.add-modal-open = false; root.cancel-pending-download(); }
+        }
+
+        if (root.confirm-delete-open) : DeleteConfirmModal {
+            item_name: root.confirm-delete-name;
+            cancelled => { root.confirm-delete-open = false; }
+            confirm_remove(del) => {
+                root.confirm-delete-open = false;
+                root.confirm-remove-id(root.confirm-delete-id, del);
+            }
+        }
+
+        ResizeGuard { visible: root.too-small; }
+    }
+}

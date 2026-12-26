@@ -1,0 +1,168 @@
+import { Theme } from "../theme.slint";
+import { DiamondMarker, PillButton } from "widgets.slint";
+
+export component TelemetryCard inherits Rectangle {
+    in property <string> total_dl_text: "0.0 B/s";
+    in property <string> total_ul_text: "0.0 B/s";
+    in property <string> dl_sparkline_path: "M 0 36 L 300 36";
+    in property <int> total_peers: 0;
+    in property <int> active_count: 0;
+    in-out property <int> download_limit_mbps: 0;
+    in-out property <bool> auto_pause_on_complete: false;
+
+    callback rate_limit_changed(int);
+    callback auto_pause_toggled(bool);
+
+    background: Theme.bg-card;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 10px;
+
+            DiamondMarker {
+                marker_color: Theme.accent;
+                y: (parent.height - self.height) / 2;
+            }
+
+            Text {
+                text: "LIVE NETWORK & PERFORMANCE";
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: 0.6px;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+
+            Rectangle { horizontal-stretch: 1; }
+
+            Text {
+                text: "PEERS: " + root.total_peers;
+                font-size: 11px;
+                font-weight: 700;
+                color: Theme.accent-text;
+                vertical-alignment: center;
+            }
+
+            Rectangle { width: 8px; }
+
+            Text {
+                text: "ACTIVE: " + root.active_count;
+                font-size: 11px;
+                font-weight: 700;
+                color: Theme.success;
+                vertical-alignment: center;
+            }
+
+            Rectangle { width: 8px; }
+
+            Text {
+                text: "UL: " + root.total_ul_text;
+                font-size: 11px;
+                font-weight: 600;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle {
+            background: Theme.bg-window;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+
+            VerticalLayout {
+                padding: 12px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Image {
+                        width: 14px;
+                        height: 14px;
+                        y: (parent.height - self.height) / 2;
+                        source: @image-url("../icons/download.svg");
+                        colorize: Theme.accent;
+                    }
+                    Text {
+                        text: "Download";
+                        font-size: 12px;
+                        color: Theme.text-muted;
+                        vertical-alignment: center;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    Text {
+                        text: root.total_dl_text;
+                        font-size: 14px;
+                        font-weight: 700;
+                        color: Theme.accent-text;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Rectangle {
+                    height: 44px;
+                    background: Theme.bg-well;
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: Theme.border-track;
+
+                    Path {
+                        width: 100%;
+                        height: 100%;
+                        viewbox-width: 300;
+                        viewbox-height: 40;
+                        commands: root.dl_sparkline_path;
+                        stroke: Theme.accent;
+                        stroke-width: 2px;
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+
+            Text {
+                text: "Limit:";
+                font-size: 12px;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+
+            for opt in [
+                { val: 0, label: "Max" },
+                { val: 5, label: "5 MB/s" },
+                { val: 10, label: "10 MB/s" },
+                { val: 25, label: "25 MB/s" },
+            ] : PillButton {
+                label: opt.label;
+                height: 26px;
+                active: root.download_limit_mbps == opt.val;
+                clicked => {
+                    if (root.download_limit_mbps != opt.val) {
+                        root.download_limit_mbps = opt.val;
+                        root.rate_limit_changed(opt.val);
+                    }
+                }
+            }
+
+            Rectangle { horizontal-stretch: 1; }
+
+            PillButton {
+                label: root.auto_pause_on_complete ? "Auto-pause: ON" : "Auto-pause: OFF";
+                height: 26px;
+                active: root.auto_pause_on_complete;
+                clicked => {
+                    root.auto_pause_on_complete = !root.auto_pause_on_complete;
+                    root.auto_pause_toggled(root.auto_pause_on_complete);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,12 @@
+# Rust / Cargo build outputs
+/target/
+
+# Generated installer binaries (published via GitHub Releases)
+/installer/output/
+
+# IDE / OS noise
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+*.log

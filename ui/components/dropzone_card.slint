@@ -1,0 +1,130 @@
+import { LineEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { DiamondMarker, PillButton } from "widgets.slint";
+
+export component DropzoneCard inherits Rectangle {
+    in-out property <string> source_input: "";
+    in property <bool> is_drag_hover: false;
+
+    callback submit_source(string);
+    callback source_changed(string);
+    callback pick_torrent_file();
+
+    public function focus_input() {
+        input-box.focus();
+    }
+
+    public pure function input_has_focus() -> bool {
+        return input-box.has-focus;
+    }
+
+    background: Theme.bg-card;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            DiamondMarker {
+                marker_color: Theme.accent;
+                y: (parent.height - self.height) / 2;
+            }
+
+            Text {
+                text: "ADD TORRENT";
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: 0.6px;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+
+            Rectangle { horizontal-stretch: 1; }
+
+            PillButton {
+                label: "Browse file";
+                icon: @image-url("../icons/file-plus.svg");
+                has_icon: true;
+                height: 30px;
+                clicked => { root.pick_torrent_file(); }
+            }
+        }
+
+        Rectangle {
+            border-radius: 8px;
+            background: root.is_drag_hover ? Theme.accent-bg : Theme.bg-dropzone;
+            animate background { duration: 100ms; }
+            clip: true;
+
+            property <color> dash-color: root.is_drag_hover ? Theme.accent : #4B5563;
+
+            HorizontalLayout {
+                x: 8px; y: 0px; width: parent.width - 16px; height: 2px; spacing: 10px;
+                for _ in 36 : Rectangle { width: 16px; height: 1.5px; background: dash-color; }
+            }
+            HorizontalLayout {
+                x: 8px; y: parent.height - 2px; width: parent.width - 16px; height: 2px; spacing: 10px;
+                for _ in 36 : Rectangle { width: 16px; height: 1.5px; background: dash-color; }
+            }
+            VerticalLayout {
+                x: 0px; y: 8px; width: 2px; height: parent.height - 16px; spacing: 8px;
+                for _ in 5 : Rectangle { width: 1.5px; height: 14px; background: dash-color; }
+            }
+            VerticalLayout {
+                x: parent.width - 2px; y: 8px; width: 2px; height: parent.height - 16px; spacing: 8px;
+                for _ in 5 : Rectangle { width: 1.5px; height: 14px; background: dash-color; }
+            }
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Image {
+                        width: 16px;
+                        height: 16px;
+                        y: (parent.height - self.height) / 2;
+                        source: @image-url("../icons/upload-cloud.svg");
+                        colorize: Theme.accent;
+                    }
+                    Text {
+                        text: "Drop a .torrent file here to add it, or paste a link below:";
+                        font-size: 13px;
+                        color: Theme.text-secondary;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+
+                    input-box := LineEdit {
+                        text <=> root.source_input;
+                        placeholder-text: "Paste a magnet: link or .torrent file path...";
+                        font-size: 13px;
+                        height: 36px;
+                        horizontal-stretch: 1;
+                        accepted(text) => { root.submit_source(text); }
+                        edited(text) => { root.source_changed(text); }
+                    }
+
+                    PillButton {
+                        label: "Download";
+                        icon: @image-url("../icons/download.svg");
+                        has_icon: true;
+                        primary: true;
+                        height: 36px;
+                        clicked => { root.submit_source(root.source_input); }
+                    }
+                }
+            }
+        }
+    }
+}

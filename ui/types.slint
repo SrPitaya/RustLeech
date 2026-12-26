@@ -1,0 +1,31 @@
+export struct TorrentItemData {
+    id: string,
+    name: string,
+    state_label: string,
+    is_done: bool,
+    is_paused: bool,
+    progress: float,
+    progress_text: string,
+    size_text: string,
+    dl_text: string,
+    ul_text: string,
+    peers_text: string,
+    eta_text: string,
+    file_count: int,
+    error_text: string,
+}
+
+export struct TorrentFileData {
+    name: string,
+    size_text: string,
+    progress_text: string,
+    progress: float,
+    selected: bool,
+}
+
+export struct PendingFileData {
+    index: int,
+    name: string,
+    size_text: string,
+    selected: bool,
+}

@@ -1,0 +1,176 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { PendingFileData } from "../types.slint";
+import { CheckBoxIndicator, IconButton, PillButton } from "widgets.slint";
+
+export component AddTorrentModal inherits Rectangle {
+    in property <string> modal_title;
+    in property <string> summary;
+    in property <string> save_folder_label;
+    in property <int> selected_count: 0;
+    in property <int> total_count: 0;
+    in property <[PendingFileData]> pending_files: [];
+
+    callback pick_save_folder();
+    callback toggle_file(int);
+    callback select_all(bool);
+    callback confirmed();
+    callback cancelled();
+
+    x: 0px;
+    y: 0px;
+    width: 100%;
+    height: 100%;
+    background: Theme.bg-overlay;
+
+    TouchArea { clicked => { root.cancelled(); } }
+
+    Rectangle {
+        width: Math.min(640px, root.width - 40px);
+        height: Math.min(500px, Math.min(root.height - 40px, Math.max(250px, 175px + root.pending_files.length * 42px)));
+        background: Theme.bg-card;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Theme.border;
+
+        TouchArea { }
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+
+            HorizontalLayout {
+                spacing: 10px;
+                Text {
+                    text: "Prepare download: " + root.modal_title;
+                    font-size: 15px;
+                    font-weight: 700;
+                    color: Theme.text-primary;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+                PillButton {
+                    label: root.save_folder_label;
+                    icon: @image-url("../icons/folder.svg");
+                    has_icon: true;
+                    height: 28px;
+                    clicked => { root.pick_save_folder(); }
+                }
+                IconButton {
+                    icon: @image-url("../icons/x.svg");
+                    clicked => { root.cancelled(); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+
+                Rectangle {
+                    height: 26px;
+                    border-radius: 5px;
+                    background: bulk-touch.has-hover ? Theme.bg-control-hover : transparent;
+
+                    bulk-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.select_all(root.selected_count < root.total_count); }
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 4px;
+                        padding-right: 8px;
+                        spacing: 8px;
+
+                        CheckBoxIndicator {
+                            y: (parent.height - self.height) / 2;
+                            checked: root.selected_count > 0 && root.selected_count == root.total_count;
+                            indeterminate: root.selected_count > 0 && root.selected_count < root.total_count;
+                        }
+
+                        Text {
+                            text: root.summary;
+                            font-size: 12px;
+                            color: Theme.text-secondary;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+                background: Theme.bg-window;
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                ScrollView {
+                    width: 100%;
+                    height: 100%;
+
+                    VerticalLayout {
+                        padding: 8px;
+                        spacing: 6px;
+                        alignment: start;
+
+                        for pf in root.pending_files : Rectangle {
+                            height: 36px;
+                            border-radius: 6px;
+                            background: row-touch.has-hover ? Theme.border-track : Theme.bg-card;
+                            border-width: 1px;
+                            border-color: pf.selected ? Theme.border-subtle : #1E2128;
+
+                            row-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.toggle_file(pf.index); }
+                            }
+
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 10px;
+
+                                CheckBoxIndicator {
+                                    y: (parent.height - self.height) / 2;
+                                    checked: pf.selected;
+                                }
+
+                                Text {
+                                    text: pf.name;
+                                    font-size: 12px;
+                                    font-weight: 500;
+                                    color: pf.selected ? Theme.text-primary : Theme.text-dim;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;
+                                    vertical-alignment: center;
+                                }
+
+                                Text {
+                                    text: pf.size_text;
+                                    font-size: 11px;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle { horizontal-stretch: 1; }
+                PillButton {
+                    label: "Cancel";
+                    clicked => { root.cancelled(); }
+                }
+                PillButton {
+                    label: "Download (" + root.selected_count + ")";
+                    primary: true;
+                    enabled: root.selected_count > 0;
+                    clicked => { root.confirmed(); }
+                }
+            }
+        }
+    }
+}

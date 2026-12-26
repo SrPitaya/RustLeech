@@ -46,7 +46,23 @@
 - **File control:** pre-download file selection modal and read-only per-file progress breakdown.
 - **Speed management:** global download limiter (`Max`, `5`, `10`, `25 MB/s`) and auto-pause on completion.
 - **Desktop integration:** system tray background mode and native Windows toast notifications when hidden or unfocused.
-- **Compact artifacts:** single binary (`~10.6 MB`) and Inno Setup installer (`~6.2 MB`).
+- **Compact artifacts:** single binary (`~10.6 MB`), portable zip (`~5.8 MB`), and Inno Setup installer (`~6.2 MB`).
+
+## Who It's For
+
+RustLeech is for Windows users who just want a **simple, minimal, low-RAM BitTorrent downloader** to drop a `.torrent` or `magnet:` link, pick files, optionally cap download speed, and close the window to the tray.
+
+**What it intentionally leaves out:** no built-in torrent search, no RSS feeds, no plugin ecosystem, no web UI, and no multi-protocol bloat. If you need those power-user features, full-featured clients like qBittorrent are a better fit.
+
+## Measured Memory Footprint
+
+| Client / State | Private Memory | Working Set | Threads |
+| :--- | :---: | :---: | :---: |
+| **RustLeech (idle)** | `10.40 MB` | `39.01 MB` | `22` |
+| **RustLeech (downloading 1.27 GB ISO)** | `20.62 MB` | `48.93 MB` | `26` |
+| qBittorrent (idle, reference) | `32.98 MB` | `68.36 MB` | `33` |
+
+*Single-machine Windows benchmark snapshot (same PC). Actual usage varies with peer count, torrent size, and OS caching.*
 
 ## Download
 
@@ -96,6 +112,23 @@ Build the installer:
 - `docs/screenshots/` — Images used in this README (not bundled into the binary).
 - `installer/` — Inno Setup script (`RustLeech.iss`).
 - `.cargo/config.toml` — Static CRT configuration for standalone Windows binaries.
+
+## FAQ
+
+**Does RustLeech require Rust, Python, .NET, or `VCRUNTIME140.dll`?**
+No. Release binaries are native x64 code with the C runtime statically linked (`+crt-static`) and a software-rendered Slint UI, so they run on a clean Windows 10/11 PC with no extra installs.
+
+**Is there a portable version?**
+Yes. Download `RustLeech-vX.Y.Z-x64-portable.zip` from Releases, extract it, and run `RustLeech.exe`.
+
+**Why does Windows SmartScreen show a warning?**
+Binaries are currently unsigned because code-signing certificates are paid. Click **More info** and then **Run anyway**, verify the SHA-256 hash against `checksums.txt`, or build it from source.
+
+**How is it different from qBittorrent?**
+qBittorrent is a full-featured BitTorrent suite with RSS, search plugins, remote Web UI, and advanced seeding tools. RustLeech focuses strictly on fast, simple, low-footprint downloading with only the essentials.
+
+**Does it support macOS or Linux?**
+Not yet. RustLeech currently targets Windows 10/11 (x64) because of native toast notification and packaging integrations.
 
 ## License
 
